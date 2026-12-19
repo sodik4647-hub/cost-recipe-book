@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Локальная книга рецептов: упаковочные цены по датам и точная себестоимость состава.">
+  <title>Cost Recipe Book · Себестоимость рецептов</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#quote-heading">К расчёту</a>
+  <header class="topbar"><div class="wrap topbar-inner">
+    <div class="wordmark"><img src="/assets/mark.svg" alt="" width="30" height="30"><span>Cost Recipe Book</span></div>
+    <nav class="nav" aria-label="Разделы книги"><a href="#quote-heading">Расчёт</a><a href="#history-summary" data-history-nav>Сравнение дат</a><a href="#scenario-summary" data-scenario-nav>Пробная цена</a><a href="#prep-summary" data-prep-nav>План заготовок</a><a href="#ingredients-heading">Ингредиенты</a><a href="#recipes-heading">Рецепты</a><a href="#price-import-summary" data-price-import-nav>Импорт цен</a><a href="#files-summary">Файлы</a></nav>
+  </div></header>
+  <main class="wrap main" id="main">
+    <header class="intro"><div class="intro-main"><p class="kicker">Локальная рабочая книга</p><h1 class="heading">Себестоимость рецептов</h1><p class="lead">Сколько стоит партия на выбранную дату? Соберите состав один раз, а цены упаковок ведите по датам.</p></div><div class="actions intro-utility"><p class="tag">Валюта книги: <strong id="workspace-currency">…</strong></p><button class="action quiet" id="settings-open" type="button" disabled>Валюта</button></div></header>
+    <div class="status-shell"><p id="status-bar" class="live" role="status" aria-atomic="true">Открываем рабочую книгу…</p><button class="action quiet" id="reload-state" type="button" hidden>Обновить книгу</button></div>
+    <noscript><p class="notice">Для локальной рабочей книги нужен JavaScript. Файл данных не изменён.</p></noscript>
+    <div class="workspace">
+      <div class="report-stack">
+      <section id="quote-panel" class="panel report-panel" aria-labelledby="quote-heading">
+        <header class="panel-head"><div><p class="kicker">01 · Калькулятор</p><h2 class="heading" id="quote-heading" tabindex="-1">Расчёт по дате</h2><p class="helper">Расчёт читает сохранённые рецепты и цены. Ничего не заказывает и не меняет.</p></div></header>
+        <form class="form-sheet form-flow" id="quote-form" method="dialog" aria-describedby="quote-tip">
+          <div class="field"><label for="quote-recipe">Рецепт</label><select id="quote-recipe" required disabled><option value="">Сначала добавьте рецепт</option></select></div>
+          <p class="helper quote-first-run">Чтобы начать, внесите <a href="#ingredients-heading">ингредиент и его цену</a>, затем сохраните <a href="#recipes-heading">рецепт</a>. Его можно будет выбрать здесь.</p>
+          <div class="fields date-pair"><div class="field"><label for="quote-date">Дата цен</label><input id="quote-date" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="quote-date-note" required><small id="quote-date-note" class="helper"></small></div><div class="field"><label for="quote-quantity">Нужное количество</label><input id="quote-quantity" type="text" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="1 или 0,5" required></div></div>
+          <div class="field"><label for="quote-unit">Единица выхода</label><select id="quote-unit" disabled required><option value="">Выберите рецепт</option></select></div>
+          <label class="toggle" for="quote-compare"><input id="quote-compare" type="checkbox"><span>Сравнить с другим количеством</span></label>
+          <fieldset id="quote-compare-fields" class="fields comparison-controls" hidden><legend>Второй вариант</legend><div class="field"><label for="quote-compare-quantity">Количество для сравнения</label><input id="quote-compare-quantity" type="text" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="Например, 2"></div><div class="field"><label for="quote-compare-unit">Единица для сравнения</label><select id="quote-compare-unit" disabled><option value="">Выберите рецепт</option></select></div></fieldset>
+          <p class="helper" id="quote-tip">На каждую позицию берём последнюю упаковочную цену, действовавшую в выбранную дату. Если такой цены нет, итог неизвестен.</p>
+          <div class="actions"><button class="action primary" id="quote-preview" type="submit" disabled>Рассчитать себестоимость</button></div>
+        </form>
+        <p id="quote-feedback" class="live report-live" role="status" aria-atomic="true"></p>
+        <section id="quote-result" class="report-output" aria-labelledby="quote-result-title" hidden>
+          <header class="result-head"><div><h3 id="quote-result-title" tabindex="-1">Себестоимость</h3><p class="helper">Количество и расход в строке относятся к партии; сумма строки — к нужному количеству. Ниже указана цена упаковки на дату.</p></div><button class="action" id="quote-export" type="button" aria-describedby="quote-export-note" disabled>Скачать расчёт CSV</button></header>
+          <dl id="quote-totals" class="metrics"></dl>
+          <ol id="quote-breakdown" class="report-lines" aria-label="Из чего складывается стоимость" role="list"></ol>
+          <section id="quote-comparison" class="quote-comparison" aria-label="Сравнение количества" hidden></section>
+          <p class="helper result-foot" id="quote-export-note">В CSV входит этот расчёт. Денежный итог округляется после сложения точных строк; отображаемые округлённые строки могут не дать тот же итог.</p>
+        </section>
+      </section>
+      <details class="panel history-panel" id="history-panel">
+        <summary id="history-summary" class="history-summary">Почему изменилась себестоимость?</summary>
+        <p class="helper history-intro" id="history-intro">Один текущий состав, две даты цен. Это не история рецепта. Расчёт не меняет цены или книгу.</p>
+        <form class="form-sheet form-flow" id="history-form" method="dialog" aria-describedby="history-intro">
+          <div class="field"><label for="history-recipe">Рецепт</label><select id="history-recipe" required disabled><option value="">Сначала добавьте рецепт</option></select><p class="helper history-selection" id="history-selection" hidden></p></div>
+          <div class="fields date-pair"><div class="field"><label for="history-from">Ранняя дата цен</label><input id="history-from" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="history-from-note" required><small id="history-from-note" class="helper"></small></div><div class="field"><label for="history-to">Поздняя дата цен</label><input id="history-to" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="history-to-note" required><small id="history-to-note" class="helper"></small></div></div>
+          <div class="fields"><div class="field"><label for="history-quantity">Нужное количество</label><input id="history-quantity" type="text" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="1 или 0,5" required></div><div class="field"><label for="history-unit">Единица выхода</label><select id="history-unit" required disabled><option value="">Выберите рецепт</option></select></div></div>
+          <p class="helper">Для каждой даты берём последнюю цену, записанную на этот день или раньше. Ингредиент встречается один раз, даже если он входит в несколько подрецептов.</p>
+          <div class="actions"><button class="action primary" id="history-preview" type="submit" disabled>Сравнить даты цен</button></div>
+        </form>
+        <p class="live report-live" id="history-feedback" role="status" aria-atomic="true"></p>
+        <section class="report-output" id="history-result" aria-labelledby="history-result-title" hidden>
+          <header class="result-head"><div><h3 id="history-result-title" tabindex="-1">Сравнение дат цен</h3><p class="helper">Одинаковый состав и количество на обе даты. Разница — поздняя стоимость минус ранняя.</p></div><button class="action" id="history-export" type="button" aria-describedby="history-export-note" disabled>Скачать сравнение CSV</button></header>
+          <dl class="metrics history-metrics" id="history-totals"></dl>
+          <p id="history-missing" class="notice" hidden></p>
+          <ol class="report-lines history-price-list" id="history-list" aria-label="Разница по ингредиентам" role="list"></ol>
+          <p class="helper result-foot" id="history-export-note">Файл содержит только это сравнение. Суммы и разница округляются отдельно: разница может на 0,01 отличаться от вычитания показанных сумм. Если цены нет, она не считается нулевой.</p>
+        </section>
+      </details>
+      <details class="panel scenario-panel" id="scenario-panel">
+        <summary id="scenario-summary" class="history-summary">Что изменит пробная цена?</summary>
+        <p class="helper history-intro" id="scenario-intro">Меняем цену упаковки только одного ингредиента для расчёта. Пробная цена не записывается в историю; для остального состава берём сохранённые цены на ту же дату.</p>
+        <form class="form-sheet form-flow" id="scenario-form" method="dialog" aria-describedby="scenario-intro">
+          <div class="field"><label for="scenario-recipe">Рецепт</label><select id="scenario-recipe" required disabled><option value="">Сначала добавьте рецепт</option></select></div>
+          <div class="fields date-pair"><div class="field"><label for="scenario-date">Дата цен</label><input id="scenario-date" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="scenario-date-note" required><small id="scenario-date-note" class="helper"></small></div><div class="field"><label for="scenario-quantity">Нужное количество</label><input id="scenario-quantity" inputmode="decimal" type="text" maxlength="12" autocomplete="off" placeholder="1 или 0,5" required></div></div>
+          <div class="field"><label for="scenario-unit">Единица выхода</label><select id="scenario-unit" required disabled><option value="">Выберите рецепт</option></select></div>
+          <fieldset class="scenario-inputs" aria-describedby="scenario-pack-help">
+            <legend>Пробная упаковочная цена</legend>
+            <div class="field"><label for="scenario-ingredient">Ингредиент в составе</label><select id="scenario-ingredient" required disabled><option value="">Выберите рецепт</option></select></div>
+            <p class="helper history-selection" id="scenario-selection" hidden></p>
+            <div class="fields"><div class="field"><label for="scenario-pack-quantity">Размер упаковки</label><input id="scenario-pack-quantity" inputmode="decimal" type="text" maxlength="12" autocomplete="off" placeholder="1000" required></div><div class="field"><label for="scenario-pack-unit">Единица упаковки</label><select id="scenario-pack-unit" required disabled><option value="">Выберите ингредиент</option></select></div></div>
+            <div class="field"><label for="scenario-amount">Цена упаковки</label><input id="scenario-amount" inputmode="decimal" type="text" maxlength="12" autocomplete="off" placeholder="150,00" required></div>
+            <p class="helper" id="scenario-pack-help">Цена относится ко всей этой упаковке. В списке только ингредиенты сохранённого рецепта и его подрецептов.</p>
+          </fieldset>
+          <div class="actions"><button class="action primary" id="scenario-preview" type="submit" disabled>Проверить пробную цену</button><button class="action quiet" id="scenario-clear" type="button">Очистить поля</button></div>
+        </form>
+        <p id="scenario-feedback" class="live report-live" role="status" aria-atomic="true"></p>
+        <section class="report-output" id="scenario-result" aria-labelledby="scenario-result-title" hidden>
+          <header class="result-head"><div><h3 id="scenario-result-title" tabindex="-1">Что изменится в расчёте</h3><p class="helper">Один состав, дата и количество. Пробный вариант не меняет ни рецепт, ни сохранённые цены.</p></div></header>
+          <dl id="scenario-totals" class="metrics history-metrics"></dl>
+          <p id="scenario-missing" class="notice" hidden></p>
+          <div id="scenario-contributions" class="scenario-contributions" aria-label="Вклад выбранного ингредиента"></div>
+          <p class="helper result-foot">При неизвестной полной стоимости разница тоже неизвестна. Суммы и разница округляются отдельно, после расчёта.</p>
+        </section>
+      </details>
+      <details class="panel prep-panel" id="prep-panel">
+        <summary id="prep-summary" class="history-summary">План заготовок</summary>
+        <p class="helper history-intro" id="prep-intro">Сведите до восьми разных сохранённых рецептов на одну дату цен. План показывает общий расход сырья и себестоимость. Он ничего не списывает со склада и не заказывает.</p>
+        <form class="form-sheet form-flow" id="prep-form" method="dialog" aria-describedby="prep-intro">
+          <div class="field"><label for="prep-date">Дата цен</label><input id="prep-date" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="prep-date-note" required><small id="prep-date-note" class="helper"></small></div>
+          <section aria-labelledby="prep-lines-heading">
+            <h3 id="prep-lines-heading">Рецепты в плане</h3>
+            <p class="helper prep-empty" id="prep-empty">Список пуст. Добавьте первый рецепт и укажите нужное количество.</p>
+            <div class="prep-lines" id="prep-lines"></div>
+            <div class="actions line-actions"><button class="action" id="prep-add" type="button" disabled>Добавить рецепт в план</button><button class="action quiet" id="prep-clear" type="button" disabled>Очистить список</button></div>
+          </section>
+          <p class="helper">Количество и единицу задаём отдельно для каждого рецепта. План использует текущий состав, а цены берёт из истории на выбранную дату.</p>
+          <div class="actions"><button class="action primary" id="prep-preview" type="submit" disabled>Рассчитать план</button></div>
+        </form>
+        <p id="prep-feedback" class="live report-live" role="status" aria-atomic="true"></p>
+        <section class="report-output" id="prep-result" aria-labelledby="prep-result-title" hidden>
+          <header class="result-head"><div><h3 id="prep-result-title" tabindex="-1">Сводный план заготовок</h3><p class="helper">Эти количества нужны для плана. Это не остатки на складе и не список заказов.</p></div><button class="action" id="prep-export" type="button" aria-describedby="prep-export-help" disabled>Скачать план CSV</button></header>
+          <dl id="prep-totals" class="metrics prep-metrics"></dl>
+          <p id="prep-missing" class="notice" hidden></p>
+          <section class="prep-result-group" aria-labelledby="prep-recipes-heading"><h4 id="prep-recipes-heading">Что готовим</h4><ol id="prep-recipes" class="report-lines" aria-label="Выбранные рецепты и количества" role="list"></ol></section>
+          <section class="prep-result-group" aria-labelledby="prep-ingredients-heading"><h4 id="prep-ingredients-heading">Сколько сырья понадобится</h4><p class="helper">Общий расход включает потери; одинаковые ингредиенты объединены.</p><ol id="prep-ingredients" class="report-lines" aria-label="Сводный расход сырья" role="list"></ol></section>
+          <p class="helper result-foot" id="prep-export-help">CSV содержит только этот план. Если нужной цены нет, итог неизвестен, а не равен нулю. Сумма округлённых строк может отличаться от отдельно округлённого итога.</p>
+        </section>
+      </details>
+      </div>
+      <div class="sidebar">
+        <section id="ingredients-panel" class="panel" aria-labelledby="ingredients-heading">
+          <header class="panel-head"><div><p class="kicker">02 · Сырьё</p><h2 class="heading" id="ingredients-heading" tabindex="-1">Ингредиенты</h2><p class="helper">Укажите единицу упаковки и цену с датой. Новая запись не стирает старую.</p></div><button class="action" id="ingredient-open" type="button" disabled>Добавить ингредиент</button></header>
+          <p class="empty" id="ingredient-empty">Ингредиентов пока нет. Добавьте первый, затем внесите цену его упаковки.</p>
+          <ol id="ingredients-list" class="catalog-list" aria-label="Список ингредиентов" role="list"></ol>
+        </section>
+        <section id="recipes-panel" class="panel" aria-labelledby="recipes-heading">
+          <header class="panel-head"><div><p class="kicker">03 · Состав</p><h2 class="heading" id="recipes-heading" tabindex="-1">Рецепты</h2><p class="helper">Задайте выход партии. Существующий рецепт можно использовать как заготовку в другом.</p></div><button class="action" id="recipe-open" type="button" disabled>Добавить рецепт</button></header>
+          <p class="empty" id="recipe-empty">Рецептов пока нет. Сначала добавьте хотя бы один ингредиент.</p>
+          <ol id="recipes-list" class="recipe-list" aria-label="Список рецептов" role="list"></ol>
+        </section>
+      </div>
+    </div>
+    <details class="panel panel--files price-import-panel" id="price-import-panel">
+      <summary class="history-summary" id="price-import-summary">Импорт истории цен</summary>
+      <p class="helper history-intro" id="price-import-intro">Добавляет цены только к существующим ингредиентам. Сначала проверьте CSV, затем отдельно подтвердите добавление. Ничего не заменяется и не отправляется за пределы книги.</p>
+      <div class="price-import-format">
+        <p class="helper" id="price-import-header"><strong>Порядок столбцов CSV</strong><br><code>ingredientId,effectiveDate,packQuantity,packUnit,amount</code></p>
+        <div class="actions"><button class="action" id="price-import-template" type="button">Скачать пустой шаблон CSV</button></div>
+      </div>
+      <section class="price-import-idbox" aria-labelledby="price-import-id-heading">
+        <h3 id="price-import-id-heading">Где взять ID ингредиента</h3>
+        <p class="helper">Выберите название из книги и скопируйте ID в столбец <code>ingredientId</code>. Этот справочник ничего не изменяет.</p>
+        <div class="fields">
+          <div class="field"><label for="price-import-catalog">Ингредиент из книги</label><select id="price-import-catalog" disabled><option value="">Выберите ингредиент</option></select><p class="helper history-selection" id="price-import-selected-name" hidden></p></div>
+          <div class="field"><label for="price-import-id">ID для CSV</label><textarea id="price-import-id" rows="2" readonly spellcheck="false" aria-describedby="price-import-id-help"></textarea></div>
+        </div>
+        <div class="actions line-actions"><button class="action" id="price-import-copy-id" type="button" disabled>Скопировать ID</button><p class="helper" id="price-import-id-help">Можно выделить ID и скопировать вручную.</p></div>
+      </section>
+      <form class="form-sheet form-flow price-import-form" id="price-import-form" method="dialog" aria-describedby="price-import-intro">
+        <div class="field"><label for="price-import-file">Открыть файл CSV (необязательно)</label><input id="price-import-file" type="file" accept=".csv,text/csv" aria-describedby="price-import-size-note"><p id="price-import-filename" class="helper"></p></div>
+        <p class="helper" id="price-import-size-note">UTF‑8, до 256 КиБ и 250 строк данных. Дата в виде ГГГГ-ММ-ДД. Единицы столбца <code>packUnit</code>: <code>g</code>, <code>kg</code>, <code>ml</code>, <code>l</code> или <code>pc</code> по типу ингредиента. Для всей упаковки укажите цену, например <code>120.00</code>.</p>
+        <div class="field"><label for="price-import-csv">Черновик CSV</label><textarea id="price-import-csv" class="price-import-text" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="soft" aria-describedby="price-import-draft-note"></textarea></div>
+        <p class="helper" id="price-import-draft-note">Отредактируйте загруженный текст или вставьте готовый CSV с заголовком. Изменения требуют новой проверки.</p>
+        <div class="actions"><button class="action primary" id="price-import-preview" type="submit" disabled>Проверить CSV</button><button class="action quiet" id="price-import-clear" type="button" disabled>Очистить черновик</button></div>
+      </form>
+      <p id="price-import-feedback" class="live report-live" role="status" aria-atomic="true"></p>
+      <section class="report-output" id="price-import-result" aria-labelledby="price-import-result-title" hidden>
+        <header class="result-head"><div><h3 id="price-import-result-title" tabindex="-1">Предпросмотр истории цен</h3><p class="helper">Предпросмотр ничего не записывает. Совпадающие строки пропускаются. Ошибка или конфликт блокирует весь импорт.</p></div></header>
+        <dl id="price-import-counts" class="metrics price-import-counts"></dl>
+        <ul id="price-import-errors" class="price-import-errors" aria-label="Ошибки, блокирующие импорт" role="list"></ul>
+        <div class="actions line-actions"><button class="action primary" id="price-import-commit" type="button" aria-describedby="price-import-commit-help" disabled>Добавить проверенные цены</button></div>
+        <p class="helper result-foot" id="price-import-commit-help">Одна запись для каждой новой пары «ингредиент + дата». Если в книге появились изменения, черновик остаётся в форме; проверьте CSV заново. Повторного сохранения автоматически не будет.</p>
+        <ol id="price-import-rows" class="report-lines price-import-rows" aria-label="Строки импорта цен" role="list"></ol>
+      </section>
+    </details>
+    <section class="panel panel--files" aria-label="Локальные файлы">
+      <details class="files-details" id="files-panel"><summary class="files-summary" id="files-summary">Резервная копия и инструкция</summary><p class="helper">JSON сохраняет всю рабочую книгу: ингредиенты, даты цен и рецепты. Это не CSV отдельного расчёта. Храните копию в закрытом месте.</p><div class="actions"><a class="action" id="backup-download" href="/api/backup" download>Скачать копию JSON</a><a class="action quiet" href="/README.md" target="_blank" rel="noopener">Инструкция по запуску и восстановлению</a></div><p class="helper">В браузере нет замены рабочей книги. Для восстановления откройте проверенную копию в отдельный локальный файл по инструкции.</p></details>
+    </section>
+  </main>
+
+  <dialog class="modal" id="ingredient-dialog" aria-labelledby="ingredient-heading">
+    <div class="modal-body"><h2 id="ingredient-heading" class="heading modal-title" tabindex="-1">Ингредиент</h2><p class="helper modal-intro">Масса, объём и штуки не пересчитываются друг в друга. После добавления вид единиц не меняется.</p>
+      <form class="form-flow" id="ingredient-form" method="dialog">
+        <div class="field"><label for="ingredient-name">Название ингредиента</label><input id="ingredient-name" type="text" autocomplete="off" maxlength="240" required></div>
+        <div class="field"><label for="ingredient-dimension">Вид единиц</label><select id="ingredient-dimension" required><option value="mass">Масса (г, кг)</option><option value="volume">Объём (мл, л)</option><option value="count">Штуки</option></select></div>
+        <section id="ingredient-conflict" class="notice" aria-label="Изменения в сохранённой записи" hidden></section>
+        <p id="ingredient-feedback" class="live" role="status" aria-atomic="true"></p>
+        <div class="actions"><button class="action primary" id="ingredient-save" type="submit" disabled>Сохранить ингредиент</button><button class="action" id="ingredient-close" type="button">Закрыть</button><button class="action" id="ingredient-rebase" type="button" hidden>Сверил, продолжить с моим черновиком</button></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="price-dialog" aria-labelledby="price-heading">
+    <div class="modal-body"><h2 id="price-heading" class="heading modal-title" tabindex="-1">Цены упаковок</h2><p id="price-context" class="helper modal-intro"></p><p class="helper modal-intro">Цена относится ко всей упаковке, не к грамму или порции. На одну дату можно записать одну цену; старые записи не заменяются. Ноль допустим, только если упаковка действительно бесплатна.</p>
+      <form class="form-flow" id="price-form" method="dialog">
+        <div class="fields date-pair"><div class="field"><label for="price-date">Действует с даты</label><input id="price-date" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="price-date-note" required><small id="price-date-note" class="helper"></small></div><div class="field"><label for="price-amount">Цена упаковки</label><input id="price-amount" type="text" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="120,00" required></div></div>
+        <div class="fields"><div class="field"><label for="price-pack-quantity">Размер упаковки</label><input id="price-pack-quantity" type="text" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="1000" required></div><div class="field"><label for="price-pack-unit">Единица упаковки</label><select id="price-pack-unit" required><option value="">Выберите единицу</option></select></div></div>
+        <p id="price-feedback" class="live" role="status" aria-atomic="true"></p>
+        <div class="actions"><button class="action primary" id="price-save" type="submit" disabled>Записать цену</button><button class="action" id="price-close" type="button">Закрыть</button></div>
+      </form>
+      <section class="price-history-panel" aria-labelledby="price-history-heading"><h3 id="price-history-heading">История цен</h3><ol id="price-history" class="history-list" aria-label="Действующие с даты цены упаковок" role="list"></ol></section>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="recipe-dialog" aria-labelledby="recipe-heading">
+    <div class="modal-body"><h2 id="recipe-heading" class="heading modal-title" tabindex="-1">Рецепт</h2><p class="helper modal-intro">Выход относится ко всей сохранённой партии. Порция, штука, масса и объём остаются разными видами единиц.</p>
+      <form class="form-flow" id="recipe-form" method="dialog">
+        <div class="field"><label for="recipe-name">Название рецепта</label><input id="recipe-name" type="text" autocomplete="off" maxlength="240" required></div>
+        <div class="fields"><div class="field"><label for="recipe-yield-quantity">Выход партии</label><input id="recipe-yield-quantity" type="text" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="4" required></div><div class="field"><label for="recipe-yield-unit">Единица выхода</label><select id="recipe-yield-unit" required><option value="serving">Порция</option><option value="pc">Штука</option><option value="g">г</option><option value="kg">кг</option><option value="ml">мл</option><option value="l">л</option></select></div></div>
+        <section aria-labelledby="recipe-items-heading"><h3 id="recipe-items-heading">Состав партии</h3><p class="helper" id="recipe-loss-help">До 20 строк. Потери увеличивают расход: например, 190 мл после 5% потерь требуют 200 мл сырья.</p><div id="recipe-items" class="recipe-items"></div><div class="actions line-actions"><button class="action" id="recipe-add-line" type="button" disabled>Добавить строку</button></div></section>
+        <section id="recipe-conflict" class="notice" aria-label="Изменения в сохранённом рецепте" hidden></section>
+        <p id="recipe-feedback" class="live" role="status" aria-atomic="true"></p>
+        <div class="actions"><button class="action primary" id="recipe-save" type="submit" disabled>Сохранить рецепт</button><button class="action" id="recipe-close" type="button">Закрыть</button><button class="action" id="recipe-rebase" type="button" hidden>Сверил, продолжить с моим черновиком</button></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="settings-dialog" aria-labelledby="settings-heading">
+    <div class="modal-body"><h2 id="settings-heading" class="heading modal-title">Валюта рабочей книги</h2><p class="helper modal-intro">Одна валюта для всех упаковок. Её можно сменить только до первой цены. Курсы валют не используются.</p>
+      <form class="form-flow" id="settings-form" method="dialog">
+        <div class="field"><label for="settings-currency">Валюта</label><select id="settings-currency" required><option value="RUB">RUB · российский рубль</option><option value="USD">USD · доллар США</option><option value="EUR">EUR · евро</option><option value="GBP">GBP · фунт стерлингов</option></select></div>
+        <p id="settings-feedback" class="live" role="status" aria-atomic="true"></p>
+        <div class="actions"><button class="action primary" id="settings-save" type="submit" disabled>Сохранить валюту</button><button class="action" id="settings-close" type="button">Закрыть</button></div>
+      </form>
+    </div>
+  </dialog>
+</body>
+</html>
